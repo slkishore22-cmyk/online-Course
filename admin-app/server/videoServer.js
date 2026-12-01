@@ -90,7 +90,11 @@ function getCorsHeaders(req) {
   const isLocalOrigin =
     typeof origin === 'string' &&
     /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)
-  const isAllowed = isLocalOrigin || (origin && EXTRA_ORIGINS.includes(origin))
+  const isVercelOrigin =
+    typeof origin === 'string' &&
+    /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)
+  const isAllowed =
+    isLocalOrigin || isVercelOrigin || (origin && EXTRA_ORIGINS.includes(origin))
 
   const headers = {
     'Access-Control-Allow-Methods': 'GET, HEAD, POST, DELETE, OPTIONS',
@@ -500,7 +504,13 @@ async function handleStreamTicket(req, res, courseId, videoId) {
     exp,
   )
   const hostHeader = req.headers.host || `${HOST}:${PORT}`
-  const protocol = req.headers['x-forwarded-proto'] || 'http'
+  const isLocalHost =
+    hostHeader.startsWith('127.0.0.1') || hostHeader.startsWith('localhost')
+  const protocol =
+    req.headers['x-forwarded-proto'] ||
+    (String(req.headers['cf-visitor'] || '').includes('https') || !isLocalHost
+      ? 'https'
+      : 'http')
   const params = new URLSearchParams({
     uid: user.uid,
     sid: authCheck.sessionId,
