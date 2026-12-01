@@ -302,7 +302,7 @@ export default function CourseClassroom({
                         error: `Video playback failed (${codeLabel}). Check your connection/session or video codec.`,
                       }))
                     }}
-                    preload="metadata"
+                    preload="auto"
                   />
                   <div
                     className="video-watermark"

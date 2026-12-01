@@ -17,6 +17,7 @@ const SECRET_FILE = path.resolve(__dirname, '.stream-secret')
 const TICKET_TTL_MS = 30 * 60 * 1000 // 30 minutes
 const LIVE_RECHECK_MS = 10 * 1000 // Re-verify active session & approval every 10s during playback
 const VPN_CACHE_MS = 60 * 1000 // Cache IP VPN reputation for 60s
+const MAX_RANGE_CHUNK_BYTES = 1024 * 1024 // 1 MB per 206 chunk so tunnel/mobile playback stays responsive
 const PROXYCHECK_API_KEY = process.env.PROXYCHECK_API_KEY || ''
 
 const EXTRA_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
@@ -624,7 +625,10 @@ async function handleStreamVideo(req, res, courseId, videoId, urlObj) {
   }
 
   const start = match[1] ? Number(match[1]) : 0
-  const end = match[2] ? Math.min(Number(match[2]), fileSize - 1) : fileSize - 1
+  const requestedEnd = match[2]
+    ? Math.min(Number(match[2]), fileSize - 1)
+    : fileSize - 1
+  const end = Math.min(requestedEnd, start + MAX_RANGE_CHUNK_BYTES - 1)
 
   if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= fileSize) {
     res.writeHead(416, { ...baseHeaders, 'Content-Range': `bytes */${fileSize}` })
