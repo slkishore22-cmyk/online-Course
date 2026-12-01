@@ -1,0 +1,83 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.isAdmin == true;
+    }
+
+    function isApprovedStudent() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/students/$(request.auth.uid))
+        && get(/databases/$(database)/documents/students/$(request.auth.uid)).data.status == 'approved';
+    }
+
+    // Admin approval registry:
+    // - Newly signed-up admin accounts can ONLY create their own doc with isAdmin == false.
+    // - Nobody can change isAdmin from the client; you manually set isAdmin = true in Firebase Console.
+    match /admins/{adminUid} {
+      allow read: if isSignedIn() && (request.auth.uid == adminUid || isAdmin());
+      allow create: if isSignedIn()
+        && request.auth.uid == adminUid
+        && request.resource.data.isAdmin == false;
+      allow update, delete: if false;
+    }
+
+    // Main Courses (Long-Form & Short-Form) and nested Sub-Recorded Videos
+    match /courses/{courseId} {
+      allow read: if isAdmin() || (isApprovedStudent() && resource.data.status == 'published');
+      allow write: if isAdmin();
+
+      match /videos/{videoId} {
+        allow read: if isAdmin()
+          || (isApprovedStudent()
+              && get(/databases/$(database)/documents/courses/$(courseId)).data.status == 'published');
+        allow write: if isAdmin();
+      }
+    }
+
+    // Student One-Time Validation Registry (no payment logic)
+    match /students/{studentUid} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == studentUid);
+      allow create: if isAdmin()
+        || (isSignedIn()
+            && request.auth.uid == studentUid
+            && request.resource.data.status == 'pending'
+            && (!('approvedAt' in request.resource.data) || request.resource.data.approvedAt == null));
+      allow update, delete: if isAdmin();
+    }
+
+    // Strict One-Device Lock:
+    // - First login creates studentSessions/{uid} with that device's deviceId.
+    // - Subsequent logins/refreshes from the student MUST match the already-bound deviceId.
+    // - Only an Admin can delete/reset the device lock.
+    match /studentSessions/{studentUid} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == studentUid);
+      allow create: if isSignedIn()
+        && request.auth.uid == studentUid
+        && request.resource.data.keys().hasOnly(['sessionId', 'deviceId', 'deviceLabel', 'updatedAt'])
+        && request.resource.data.deviceId is string
+        && request.resource.data.deviceId.size() >= 16
+        && request.resource.data.sessionId is string
+        && request.resource.data.sessionId.size() >= 16;
+      allow update: if isSignedIn()
+        && request.auth.uid == studentUid
+        && request.resource.data.keys().hasOnly(['sessionId', 'deviceId', 'deviceLabel', 'updatedAt'])
+        && request.resource.data.deviceId == resource.data.deviceId
+        && request.resource.data.sessionId is string
+        && request.resource.data.sessionId.size() >= 16;
+      allow delete: if isAdmin();
+    }
+
+    // Explicitly deny any other collection/document paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

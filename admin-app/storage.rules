@@ -1,0 +1,41 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/admins/$(request.auth.uid)).data.isAdmin == true;
+    }
+
+    function isApprovedStudent() {
+      return isSignedIn()
+        && firestore.exists(/databases/(default)/documents/students/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/students/$(request.auth.uid)).data.status == 'approved';
+    }
+
+    function isPublishedCourse(courseId) {
+      return firestore.exists(/databases/(default)/documents/courses/$(courseId))
+        && firestore.get(/databases/(default)/documents/courses/$(courseId)).data.status == 'published';
+    }
+
+    // Course video recordings stored under courses/{courseId}/videos/{videoId}/{fileName}
+    // No file size cap so admins can upload videos of any length (short clips to multi-hour 4K courses).
+    match /courses/{courseId}/videos/{allPaths=**} {
+      allow read: if isAdmin() || (isApprovedStudent() && isPublishedCourse(courseId));
+      allow create, update: if isAdmin()
+        && request.resource != null
+        && request.resource.contentType.matches('video/.*');
+      allow delete: if isAdmin();
+    }
+
+    // Deny all other Storage paths by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

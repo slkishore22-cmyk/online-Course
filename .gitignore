@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-ssr/
+.env
+*.local
+.DS_Store
+*.log
+
+# Private video files & signing secret
+admin-app/server/media-storage/
+admin-app/server/.stream-secret
+server/media-storage/
+server/.stream-secret
