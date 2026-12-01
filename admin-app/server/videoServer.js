@@ -242,13 +242,18 @@ async function checkVpnStatus(req) {
       if (resp.ok) {
         const data = await resp.json()
         if (data?.status === 'success') {
-          const flagged = Boolean(data.proxy || data.hosting)
+          const flagged = Boolean(data.proxy)
+          if (flagged || data.hosting) {
+            console.log(
+              `[video-server] ip-check ip=${data.query || clientIp} proxy=${Boolean(data.proxy)} hosting=${Boolean(data.hosting)} isp="${data.isp || data.org || ''}"`,
+            )
+          }
           result = {
             blocked: flagged,
             ip: data.query || clientIp,
             isp: data.isp || data.org || '',
             reason: flagged
-              ? 'VPN, proxy, or datacenter IP detected. Please disconnect your VPN to continue.'
+              ? 'VPN or proxy connection detected. Please disconnect your VPN to continue.'
               : '',
           }
         }
