@@ -101,10 +101,6 @@ export default function CourseClassroom({
       }
     }
 
-    function handleWindowBlur() {
-      activateShield('Playback paused while window focus is inactive.')
-    }
-
     function handleKeyDown(e) {
       const key = e.key?.toLowerCase()
       if ((e.ctrlKey || e.metaKey) && (key === 's' || key === 'u' || key === 'p')) {
@@ -122,7 +118,6 @@ export default function CourseClassroom({
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
-    window.addEventListener('blur', handleWindowBlur)
     window.addEventListener('keydown', handleKeyDown)
     window.addEventListener('keyup', handleKeyUp)
 
@@ -135,7 +130,6 @@ export default function CourseClassroom({
         }
       }
       document.removeEventListener('visibilitychange', handleVisibilityChange)
-      window.removeEventListener('blur', handleWindowBlur)
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('keyup', handleKeyUp)
     }
@@ -282,11 +276,20 @@ export default function CourseClassroom({
                     className={`player-video ${shieldReason ? 'player-shielded' : ''}`}
                     src={currentStreamUrl}
                     controls
+                    playsInline
                     controlsList="nodownload noplaybackrate"
                     disablePictureInPicture
                     onContextMenu={(e) => e.preventDefault()}
                     onDragStart={(e) => e.preventDefault()}
                     onEnded={() => markWatched(activeVideo.id, true)}
+                    onError={() =>
+                      setStreamState((prev) => ({
+                        ...prev,
+                        loading: false,
+                        error:
+                          'Video playback failed on this device. Check your connection/session or verify the video is MP4/WebM.',
+                      }))
+                    }
                     preload="metadata"
                   />
                   <div

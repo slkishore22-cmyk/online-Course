@@ -111,6 +111,11 @@ function getCorsHeaders(req) {
 }
 
 function sendJson(req, res, statusCode, payload) {
+  if (statusCode >= 400) {
+    console.warn(
+      `[video-server] ${req.method} ${req.url?.split('?')[0]} -> ${statusCode}: ${payload?.error || payload?.code || 'error'}`,
+    )
+  }
   const body = JSON.stringify(payload)
   res.writeHead(statusCode, {
     ...getCorsHeaders(req),
@@ -283,7 +288,11 @@ async function canStreamCourseVideo(uid, idToken, courseId, reqSessionId, reqDev
   const [studentDoc, courseDoc, sessionDoc] = await Promise.all([
     fetchFirestoreDoc(`students/${uid}`, idToken),
     fetchFirestoreDoc(`courses/${courseId}`, idToken),
-    fetchFirestoreDoc(`studentSessions/${uid}`, idToken),
+    fetchFirestoreDoc(`studentSessions/${uid}`, idToken).catch((err) => {
+      throw new Error(
+        `Unable to verify device session in Firestore (${err.message}). Make sure the latest firestore.rules with studentSessions is published.`,
+      )
+    }),
   ])
 
   const isApproved = studentDoc?.fields?.status?.stringValue === 'approved'
