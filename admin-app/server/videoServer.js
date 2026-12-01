@@ -605,12 +605,15 @@ async function handleStreamVideo(req, res, courseId, videoId, urlObj) {
   }
 
   if (!rangeHeader) {
+    console.log(`[video-server] STREAM 200 uid=${uid} sid=${sid} file=${found.fileName}`)
     res.writeHead(200, {
       ...baseHeaders,
       'Content-Length': fileSize,
     })
     if (req.method === 'HEAD') return res.end()
-    fs.createReadStream(found.filePath).pipe(res)
+    const stream = fs.createReadStream(found.filePath)
+    res.on('close', () => stream.destroy())
+    stream.pipe(res)
     return
   }
 
@@ -629,13 +632,18 @@ async function handleStreamVideo(req, res, courseId, videoId, urlObj) {
   }
 
   const chunkSize = end - start + 1
+  console.log(
+    `[video-server] STREAM 206 uid=${uid} sid=${sid} bytes=${start}-${end}/${fileSize}`,
+  )
   res.writeHead(206, {
     ...baseHeaders,
     'Content-Range': `bytes ${start}-${end}/${fileSize}`,
     'Content-Length': chunkSize,
   })
   if (req.method === 'HEAD') return res.end()
-  fs.createReadStream(found.filePath, { start, end }).pipe(res)
+  const stream = fs.createReadStream(found.filePath, { start, end })
+  res.on('close', () => stream.destroy())
+  stream.pipe(res)
 }
 
 async function handleDeletePath(req, res, segments) {

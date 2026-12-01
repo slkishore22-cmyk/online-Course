@@ -398,17 +398,21 @@
   aspect-ratio: 16 / 9;
   border-radius: var(--radius-md);
   background: #020617;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
   color: #cbd5e1;
   user-select: none;
 }
 
 .player-video {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   background: #000000;
+  object-fit: contain;
   display: block;
   transition: filter 0.15s ease;
 }

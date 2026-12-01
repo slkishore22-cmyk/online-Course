@@ -66,6 +66,10 @@ export default function App() {
     return () => unsubscribe()
   }, [])
 
+  const handleVpnBlocked = useCallback((reason) => {
+    setVpnState({ checking: false, blocked: true, reason })
+  }, [])
+
   const isApproved =
     Boolean(authState.user) &&
     authState.profile?.status === STUDENT_STATUS.APPROVED
@@ -190,9 +194,7 @@ export default function App() {
             course={activeCourse}
             userUid={authState.user.uid}
             studentEmail={authState.profile?.email || authState.user.email}
-            onVpnBlocked={(reason) =>
-              setVpnState({ checking: false, blocked: true, reason })
-            }
+            onVpnBlocked={handleVpnBlocked}
             onBack={() => setSelectedCourseId(null)}
           />
         ) : (

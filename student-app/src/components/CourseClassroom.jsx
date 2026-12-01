@@ -142,8 +142,10 @@ export default function CourseClassroom({
     ? sortedVideos.findIndex((v) => v.id === activeVideo.id)
     : -1
 
+  const activeVideoId = activeVideo?.id || null
+
   useEffect(() => {
-    if (!activeVideo) return
+    if (!activeVideoId) return
     let cancelled = false
 
     function loadTicket(showLoading) {
@@ -151,18 +153,18 @@ export default function CourseClassroom({
         .then(() => {
           if (!cancelled && showLoading) {
             setStreamState({
-              videoId: activeVideo.id,
+              videoId: activeVideoId,
               url: '',
               loading: true,
               error: '',
             })
           }
-          return fetchProtectedStreamUrl(course.id, activeVideo.id)
+          return fetchProtectedStreamUrl(course.id, activeVideoId)
         })
         .then((url) => {
           if (!cancelled) {
             setStreamState({
-              videoId: activeVideo.id,
+              videoId: activeVideoId,
               url,
               loading: false,
               error: '',
@@ -176,7 +178,7 @@ export default function CourseClassroom({
             return
           }
           setStreamState({
-            videoId: activeVideo.id,
+            videoId: activeVideoId,
             url: '',
             loading: false,
             error: getFriendlyError(err),
@@ -191,7 +193,7 @@ export default function CourseClassroom({
       cancelled = true
       clearInterval(refreshTimer)
     }
-  }, [course.id, activeVideo, retryNonce, onVpnBlocked])
+  }, [course.id, activeVideoId, retryNonce, onVpnBlocked])
 
   function markWatched(videoId, value = true) {
     setWatchedMap((prev) => {
@@ -282,14 +284,24 @@ export default function CourseClassroom({
                     onContextMenu={(e) => e.preventDefault()}
                     onDragStart={(e) => e.preventDefault()}
                     onEnded={() => markWatched(activeVideo.id, true)}
-                    onError={() =>
+                    onError={(e) => {
+                      const mediaErr = e.currentTarget.error
+                      const codeLabel =
+                        mediaErr?.code === 1
+                          ? 'ABORTED'
+                          : mediaErr?.code === 2
+                            ? 'NETWORK_ERROR'
+                            : mediaErr?.code === 3
+                              ? 'DECODE_ERROR'
+                              : mediaErr?.code === 4
+                                ? 'FORMAT_OR_SOURCE_NOT_SUPPORTED'
+                                : 'UNKNOWN'
                       setStreamState((prev) => ({
                         ...prev,
                         loading: false,
-                        error:
-                          'Video playback failed on this device. Check your connection/session or verify the video is MP4/WebM.',
+                        error: `Video playback failed (${codeLabel}). Check your connection/session or video codec.`,
                       }))
-                    }
+                    }}
                     preload="metadata"
                   />
                   <div
